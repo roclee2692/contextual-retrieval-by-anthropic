@@ -1,12 +1,11 @@
 # 上下文检索 (Contextual Retrieval) 实验：从餐厅到防洪领域
 
-**[English](README.md) | [简体中文](README_CN.md)**
+**[English](README.md) | [简体中文](README_CN.md) | [Deutsch](README_DE.md)**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Reproducible](https://img.shields.io/badge/reproducible-yes-green.svg)](https://github.com/roclee2692/contextual-retrieval-by-anthropic)
 
-> **核心发现**：在复现 Anthropic 的 Contextual Retrieval 算法后，我们在多个领域数据上进行了系统性对比实验。发现 CR 在不同数据形态下呈现"双刃剑"效应，而知识图谱在当前技术条件下仍面临显著挑战。
+> 本项目将 [Anthropic 的 Contextual Retrieval 方法](https://www.anthropic.com/research/contextual-retrieval)应用于中文语料，在餐厅菜单和防洪预案中对比混合检索、生成式上下文、知识图谱及 Cross-Encoder 重排序。
 
 ---
 
@@ -45,26 +44,32 @@ ollama pull gemma3:12b    # 问答模型
 ollama pull gemma2:2b     # 上下文生成模型（可选）
 ```
 
-> ⚠️ **数据声明**：防洪预案及水利相关源文档（`data/防洪预案/` 目录）为**内部机密文件**，**不包含在**本公开仓库中。如需复现 Phase 2 & 3 实验，请自行准备防洪预案 PDF 文档并放置于 `data/防洪预案/` 目录下。
+> **数据与可复现性：** 原始防洪预案及水利资料未公开。仓库提供代码和[历史结果](results/)，但仅凭公开仓库不能独立复现第 2、3 阶段的原有数值。换用新语料属于新实验：需分别重建基线和上下文增强版本的向量及 BM25 索引；如比较知识图谱，也需重新构建图谱；评测问题和相关性标注必须与新语料匹配。只替换 PDF 不会自动重建索引或替换原题集。详见[数据说明](data/README.md)。
 
 ### 运行实验
 
 #### Phase 1: 餐厅实验
+
+按[数据说明](data/README.md#使用说明)配置构建脚本。运行对比前，确认向量索引、BM25 索引和集合名称与构建产物一致。
 ```bash
 # 步骤 1: 构建数据库
-python scripts/create_save_db.py
+python -m scripts.create_save_db
 
 # 步骤 2: 运行 A/B 测试
 python scripts/test_ab_simple.py
 ```
 
 #### Phase 2: 防洪预案实验
+
+以下为历史运行入口；脚本读取预建索引和持久化知识图谱，不会自动构建。
 ```bash
 # 运行完整三组对比 (Baseline vs CR vs KG)
 python scripts/phase2_three_way_comparison.py
 ```
 
 #### Phase 3: Baseline vs CR 统计对比
+
+以下为历史运行入口。无需原始语料即可查看扩展实验的[30 道题逐题记录](results/phase3_enhanced_data.json)。
 ```bash
 # 运行双组对比实验
 python scripts/phase3_baseline_vs_cr.py
@@ -113,7 +118,7 @@ python scripts/analyze_experiment_validity.py
 ### 💡 关键洞察
 
 1. **CR不是万能增强**：消歧类查询提升100%，但枚举类查询下降100%
-2. **中文分词对BM25至关重要**：jieba分词 + CR上下文的协同效应显著
+2. **分词是本实验的一项配置差异**：部分变体同时调整了分词和检索方法，不能据此单独估计 jieba 的贡献。
 3. **混合检索性能优化**：BM25+向量比纯向量快 **19.9%**
 
 ### 🏆 Phase 1 排名
@@ -145,26 +150,15 @@ python scripts/analyze_experiment_validity.py
 | 指标 | Baseline | CR增强 | Knowledge Graph |
 |------|----------|--------|----------------|
 | **平均检索得分** | **0.493** | **0.495** | 1000.0* |
-| **结论** | **基准稳健** | **无显著差异** | **不可用** |
+| **解读** | 仅作描述 | 仅作描述 | 框架默认值，不可横向比较 |
 
 *\*KG得分=1000.0为框架默认高分，实际内容相关性低*
 
-### 🔍 核心发现：在结构化公文中 CR 效果有限
+### 结果解读
 
-#### 1. CR 与 Baseline 形成"平局"
-- **数据**: 0.493 vs 0.495 (差距仅 0.4%)
-- **原因**: 《防洪预案》本身具备极强的结构性（章节、条款、编号），原始文档已经提供了足够的上下文。LLM 生成的额外 Context 反而成为信息噪声。
-
-#### 2. Knowledge Graph 的"虚假繁荣"
-- KG 组得分高（1000），但检索结果多为"目录"或"标题"
-- 使用 Gemma3:12B 进行知识抽取，效果不佳
-- 证明了通用 LLM 在垂直领域知识图谱抽取上的局限性
-
-### 🏆 Phase 2 排名
-
-1. 🥇 **Baseline (并列)** - 简单、快速、稳健
-2. 🥇 **CR增强 (并列)** - 成本更高，但效果无差异
-3. 🥉 **Knowledge Graph** - 慢且效果差
+- 0.493 与 0.495 是平均检索器分数，接近不代表检索质量相同。
+- 本次知识图谱实现常返回目录或标题；1000 是框架默认分数，不代表相关性。
+- 原始防洪文档已有章节和条款结构。这可以作为部分案例中额外上下文未带来帮助的一种解释，但实验没有单独检验这一机制。
 
 ---
 
@@ -263,18 +257,9 @@ python scripts/phase3_enhanced.py
 | B-实体关系 | 70% | 70% | +0.002 |
 | C-流程条件 | 80% | 80% | +0.006 |
 
-#### 统计检验
+#### 配对 Top-1 结果
 
-| 检验方法 | 结果 | 结论 |
-|----------|------|------|
-| **历史配对 score 计算** | t=5.012, p<0.05 | 仅作描述性记录，不是排序质量结论 |
-| **符号检验** | CR胜19次, Baseline胜0次, 平局11次 | ✅ CR一致性强 |
-
-#### 结论
-
-- 主实验 Top-1 Retrieval Accuracy 的记录为：Baseline 76.7% (23/30)，CR 80.0% (24/30)。
-- 基于 score 的历史 t 检验不是独立的性能结论；后续应以统一、有标注的排序指标进行检验。
-- 分类差异仅作描述（A: 80% → 90%；B/C 不变），需在更大标注集上复核。
+对照[同一批 30 道题的逐题记录](results/phase3_enhanced_data.json)，两个方法都满足关键词命中标准的有 22 题，都未命中的有 5 题。加入 CR 后，2 题从未命中变为命中，1 题从命中变为未命中。净差为 1 题（23/30 到 24/30），不能据此推断普遍提升。另有 19 题原始检索器分数上升、11 题持平，这不等于多答对了 19 题。各类别结果仅作描述，仍需用更大的标注集验证。
 
 ### 消融实验：Reranker 历史记录与评测限制
 
@@ -289,7 +274,7 @@ python scripts/phase3_enhanced.py
 
 后续 Reranker 实验必须固定测试集、候选集、相关性标注和 cutoff，在重排前后统一使用 Accuracy@1、Recall@K、MRR、nDCG@K 等指标，并仅对同一逐题指标进行统计检验。
 
-### � 验证实验：CR 上下文质量分析
+### 🔎 验证实验：CR 上下文质量分析
 
 为理解 CR 在本数据集上效果不佳的原因，我们进行了 Case 级别的深入分析。
 
@@ -320,9 +305,9 @@ Frequently Asked Questions about Changzhuang Reservoir Flood Emergency Plan
 
 #### 结论
 
-> **CR 的效果高度依赖于上下文生成的质量。** 当使用小型本地 LLM（如 Gemma3:12b）生成上下文时，由于模型能力限制，生成的上下文可能过于泛化或包含噪音，反而降低检索效果。Reranker 能够有效纠正这种错误。
+> 历史案例显示，生成的上下文有时过于笼统或含噪。是否能通过重排序修正这些错误，需要在相同候选集和统一标注下单独验证；早期消融没有证明这一点。
 
-### �🔮 后续改进方向
+### 🔮 后续改进方向
 
 1. **人工标注验证**：对检索结果进行人工“答案正确性”标注
 2. **表格结构化解析**：使用 LlamaParse 或 Unstructured.io 保留表格结构
@@ -368,7 +353,7 @@ graph LR
 
 ```
 contextual-retrieval-by-anthropic/
-├── README.md / README_CN.md    # 项目文档
+├── README.md / README_CN.md / README_DE.md
 ├── requirements.txt            # Python依赖
 ├── data/                       # 数据集（PDF文件）
 │   ├── 防洪预案/               # 防洪预案PDF
@@ -397,19 +382,26 @@ contextual-retrieval-by-anthropic/
 
 ---
 
+## 历史报告索引
+
+- [餐厅对比汇总](results/archive_old_experiments/summary_table.csv)
+- [防洪预案探索性对比](results/PHASE_1_SUMMARY.md)（旧报告使用「Phase 1」一名，指的不是餐厅实验）
+- [防洪扩展实验：30 道题的逐题数据](results/phase3_enhanced_data.json)
+- [重排序历史消融及局限](results/phase3_reranker_ablation_report.md)
+
 ## 📊 总结：三个阶段的核心发现
 
 | 阶段 | 数据特点 | CR效果 | KG效果 | 核心结论 |
 |------|----------|--------|--------|----------|
 | **Phase 1** | 结构化列表（餐厅） | ✅ 消歧强 / ❌ 信息丢失 | ✅ 有效 | CR是双刃剑 |
-| **Phase 2** | 自包含公文（防洪） | ⚠️ 与Baseline持平 | ❌ 无效 | 公文不需要CR |
+| **Phase 2** | 结构化防洪文档 | 平均检索器分数 0.493 与 0.495 | 常返回目录或标题 | 单一语料不足以推广结论 |
 | **Phase 3** | 同Phase 2 (n=30) | Top-1关键词命中：Baseline 76.7%，CR 80.0% | ❌ 模型能力不足 | 分数检验不构成检索质量显著提升的证据；需标注数据验证 |
 
-### 学术价值
+### 实验贡献
 
-1. **首次系统验证** CR 在中文垂直领域的适用边界
-2. **发现 CR 的"自包含悖论"**：对于已经结构良好的公文，CR 反而是噪声
-3. **揭示通用 LLM 知识抽取的局限**：需要专用模型（如 OneKE）但目前仍有瓶颈
+1. 记录上下文增强在中文语料中的消歧和未命中案例。
+2. 保留逐题结果，便于分析生成上下文在哪些情况下可能有助于检索。
+3. 说明本次知识图谱抽取配置和观察到的局限，不外推到其他图谱方法。
 
 ---
 
