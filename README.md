@@ -1,12 +1,11 @@
 # Contextual Retrieval Experiments: From Canteen to Flood Prevention
 
-**[English](README.md) | [简体中文](README_CN.md)**
+**[English](README.md) | [简体中文](README_CN.md) | [Deutsch](README_DE.md)**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Reproducible](https://img.shields.io/badge/reproducible-yes-green.svg)](https://github.com/roclee2692/contextual-retrieval-by-anthropic)
 
-> **Core Finding**: After reproducing Anthropic's Contextual Retrieval algorithm, we conducted systematic comparative experiments on multiple domain datasets. We discovered that CR exhibits a "double-edged sword" effect across different data types, while Knowledge Graphs still face significant challenges under current technical conditions.
+> An independent adaptation of [Anthropic’s Contextual Retrieval](https://www.anthropic.com/research/contextual-retrieval) for Chinese-language corpora. This repository records experiments with hybrid search, generated context, a knowledge graph and Cross-Encoder reranking on canteen menus and flood-prevention plans.
 
 ---
 
@@ -16,7 +15,7 @@ This project is divided into **three phases** with **6 comparative experiments**
 
 | Phase | Dataset | Model Configuration | Experiment Content | Status |
 |-------|---------|---------------------|-------------------|--------|
-| **Phase 1** | Canteen Menu (Structured Lists) | Gemma3:12B | 3 experiments: Baseline vs CR vs Jieba+KG | ✅ Complete |
+| **Phase 1** | Canteen menus | Historical setups; see the archive | Baseline, CR and Jieba + KG variants | Exploratory |
 | **Phase 2** | Flood Prevention Plans (Government Documents) | Gemma3:12B | 3 experiments: Baseline vs CR vs Deep KG | ✅ Complete |
 | **Phase 3** | Flood Prevention Plans (Same) | OneKE-13B + OpenKG | Knowledge Graph Schema Optimization Attempt | ⚠️ Bottleneck |
 
@@ -41,37 +40,30 @@ pip install -r requirements.txt
 
 # 4. Install Ollama and download models
 # Download Ollama: https://ollama.com/download
-ollama pull gemma3:12b    # QA model
-ollama pull gemma2:2b     # Context generation model (optional)
+ollama pull gemma3:12b    # Context generation and legacy canteen QA
 ```
 
-> ⚠️ **Data Notice**: The flood prevention and water conservancy source documents (under `data/防洪预案/`) are **internal confidential files** and are **not included** in this public repository. To reproduce Phase 2 & 3 experiments, you need to provide your own flood prevention plan documents in PDF format and place them in `data/防洪预案/`.
+> **Data and reproducibility:** The original flood-prevention and water-resources PDFs are not publicly available. The repository includes scripts and [archived results](results/), but the reported Phase 2 and 3 results cannot be independently reproduced from this checkout. A new corpus is a new experiment: rebuild the baseline and contextual vector/BM25 indexes, build a knowledge graph if testing that variant, and create corpus-specific questions and relevance judgments. Simply placing replacement PDFs in the data folder does not rebuild the indexes or change the archived question sets. See the [data notes](data/README.md).
 
 ### Running Experiments
 
-#### Phase 1: Canteen Experiment
-```bash
-# Step 1: Build database
-python scripts/create_save_db.py
+#### Phase 1: Build the canteen indexes
 
-# Step 2: Run A/B test
-python scripts/test_ab_simple.py
-```
+Configure inputs and outputs using the [data notes](data/README.md#使用说明), then run `python -m scripts.create_save_db` from the repository root. The legacy diagnostic [test_ab_simple.py](scripts/test_ab_simple.py) retrieves BM25 candidates in the branch labeled hybrid, but discards the merged candidates. Both branches answer via the vector query engine. Do not use it to compare hybrid accuracy or speed.
 
 #### Phase 2: Flood Prevention Experiment
+
+Historical entry point. This runner opens prebuilt indexes and a persisted knowledge graph; it does not build them.
 ```bash
 # Run complete three-way comparison (Baseline vs CR vs KG)
 python scripts/phase2_three_way_comparison.py
 ```
 
-#### Phase 3: Baseline vs CR Statistical Comparison
-```bash
-# Run dual comparison experiment
-python scripts/phase3_baseline_vs_cr.py
+#### Phase 3: Inspect the archived runs
 
-# Statistical significance analysis
-python scripts/analyze_experiment_validity.py
-```
+- [Expanded 30-query run](results/phase3_enhanced_data.json): inspect query-level keyword hits.
+- `python scripts/analyze_experiment_validity.py`: descriptive analysis of [older 10-query retriever scores](results/phase3_baseline_vs_cr.json), not the 30-query archive or an evaluation of reranking.
+
 
 ---
 
@@ -87,34 +79,11 @@ python scripts/analyze_experiment_validity.py
 | **Exp 2** | CR Enhanced | ✅ bge-small-zh | ❌ Default English | ✅ CR Prefix | ❌ |
 | **Exp 3** | Jieba + KG | ✅ bge-small-zh | ✅ jieba | ❌ | ✅ NetworkX |
 
-### Performance Comparison
+### Historical results and limits
 
-| Metric | Exp 1 (Baseline) | Exp 2 (CR) | Exp 3 (Jieba+KG) | Best |
-|--------|-----------------|-----------|------------------|------|
-| **Avg Response Time** | 12.79s | 13.64s (+6.7%) | **10.13s** ⚡ | **Exp 3** |
-| **Price Query Accuracy** | 75% | **100%** ✅ | **100%** ✅ | **Exp 2/3** |
-| **Category Query Accuracy** | **100%** ✅ | 83% | 83% | **Exp 1** |
-| **Information Completeness** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐⭐⭐ | **Exp 1/3** |
+The [canteen CSV](results/archive_old_experiments/summary_table.csv) preserves recorded configurations and response times. The historical commit and full inputs are unverified. Timing summaries for the first two setups do not match the per-row means; the third setup's 12.64 and 10.13 seconds do not establish a causal speedup. Tokenization, retrieval and graph settings varied together, so their effects cannot be isolated.
 
-### 🔍 Core Finding: CR's Double-Edged Sword Effect
-
-#### ✅ CR Success Case (Semantic Disambiguation)
-**Q8: Tianjin Baozi Location Query**
-- **Baseline**: 0% - Confused with "Hong Kong Kowloon Bao"
-- **CR**: **100%** ✅ - Successfully identified correct stall
-- **Reason**: CR context prefix eliminated semantic ambiguity
-
-#### ❌ CR Failure Case (Information Loss)
-**Q9: Stall Name Query**
-- **Baseline**: **100%** ✅ - Listed all noodle windows
-- **CR**: **0%** ❌ - Lost stall names during context generation
-- **Reason**: LLM summarization compression caused critical detail loss
-
-### 🏆 Phase 1 Ranking
-
-1. 🥇 **Exp 3 (Jieba+KG)** - Fastest, most balanced performance
-2. 🥈 **Exp 1 (Baseline)** - Best category accuracy, most complete information
-3. 🥉 **Exp 2 (CR)** - Strongest disambiguation, but notable information loss
+Two cases illustrate different errors. The contextual variant returned the expected baozi stall in one query and omitted information in a noodle-stall enumeration query. Neither case estimates performance for a category.
 
 ---
 
@@ -139,26 +108,15 @@ python scripts/analyze_experiment_validity.py
 | Metric | Baseline | CR Enhanced | Knowledge Graph |
 |--------|----------|-------------|-----------------|
 | **Avg Retrieval Score** | **0.493** | **0.495** | 1000.0* |
-| **Conclusion** | **Stable Baseline** | **No Significant Difference** | **Unusable** |
+| **Interpretation** | Descriptive only | Descriptive only | Framework default; not comparable |
 
 *\*KG score=1000.0 is framework default high score, actual content relevance is low*
 
-### 🔍 Core Finding: CR Has Limited Effect on Structured Documents
+### Interpretation
 
-#### 1. CR and Baseline Form a "Tie"
-- **Data**: 0.493 vs 0.495 (only 0.4% difference)
-- **Reason**: Flood Prevention Plans have extremely strong structure (chapters, clauses, numbering). The original document already provides sufficient context. LLM-generated additional Context becomes information noise instead.
-
-#### 2. Knowledge Graph's "False Prosperity"
-- KG group scored high (1000), but retrieval results were mostly "table of contents" or "titles"
-- Using Gemma3:12B for knowledge extraction yielded poor results
-- Demonstrates limitations of general-purpose LLMs in vertical domain knowledge graph extraction
-
-### 🏆 Phase 2 Ranking
-
-1. 🥇 **Baseline (Tie)** - Simple, fast, robust
-2. 🥇 **CR Enhanced (Tie)** - Higher cost, but no effect difference
-3. 🥉 **Knowledge Graph** - Slow and poor results
+- The mean retriever scores (0.493 and 0.495) are descriptive. Their closeness does not establish equal retrieval quality.
+- The tested knowledge-graph setup often returned headings or table-of-contents entries. The default score of 1000 is not a relevance judgment.
+- The original documents already contain explicit structure such as sections and clauses. This may help explain why generated context did not consistently help in the archived examples; the experiment does not test that explanation directly.
 
 ---
 
@@ -187,8 +145,8 @@ In Phase 2, we found that using Gemma3:12B for knowledge extraction performed po
 **After (Hard Constraint Instructions)**:
 ```
 1. Attribute Relations - MUST extract:
-   - has_limit_level (flood limit level is) -> (Yangjiaheng Reservoir, has_limit_level, 215.5m)
-   - has_capacity (capacity is) -> (Changzhuang Reservoir, has_capacity, 5 million m³)
+   - has_limit_level (flood limit level is) -> (reservoir, has_limit_level, value)
+   - has_capacity (capacity is) -> (reservoir, has_capacity, value)
 
 2. Topology Relations
    - managed_by (managed by...), responsible_for (responsible for...)
@@ -200,7 +158,7 @@ In actual experiments, we discovered **the following issues with OneKE model**:
 
 | Problem | Description | Impact |
 |---------|-------------|--------|
-| **Extremely Low Extraction Rate** | 2510 documents only extracted ~200 triplets (expected thousands) | Sparse KG, cannot cover queries |
+| **Sparse extraction** | Archived notes record about 200 triples for 2,510 inputs | This counts output triples, not coverage |
 | **Unstable Output Format** | Model JSON output inconsistent with documentation | Parsing difficulties |
 | **Insufficient Domain Adaptation** | OneKE mainly trained on general domains, poor recognition of flood prevention terminology | Entity recognition errors |
 | **Hardware Limitations** | 13B model requires Q4 quantization on 8GB VRAM, affecting precision | Quality degradation |
@@ -210,26 +168,24 @@ In actual experiments, we discovered **the following issues with OneKE model**:
 > **We did attempt the Knowledge Graph approach, but due to the technical bottlenecks described above, we decided to eliminate this approach in this phase.**
 
 **Reasons for Elimination**:
-1. **Insufficient Extraction Quality**: 2510 documents yielded only ~200 triplets, coverage rate below 10%, unable to support effective graph retrieval
+1. **Insufficient Extraction Quality**: the archived run records about 200 triples for 2,510 inputs. This is output volume, not measured document or relation coverage
 2. **Poor ROI**: Even with more debugging effort, without domain-specific fine-tuned models, significant improvement is unlikely
-3. **Research Focus Adjustment**: Concentrated limited resources on rigorous statistical validation of Baseline vs CR to ensure reliability of core conclusions
+3. **Scope**: Report the exploratory Baseline versus CR comparison separately.
 
 **Potential Future Improvements** (beyond scope of this paper):
 - Use extraction models fine-tuned for water conservancy domain
 - Adopt human + rule-assisted triplet extraction
 - Wait for stronger open-source KG extraction models (e.g., OneKE vertical domain version)
 
-### Phase 3 Alternative: Baseline vs CR Statistical Validation (Enhanced, n=30)
+### Phase 3 expanded comparison: Baseline vs CR (30 queries)
 
-Since the KG approach is temporarily infeasible, we pivoted to more rigorous statistical validation of **Baseline vs CR**.
+The expanded run records both approaches on the same questions. Retriever scores are not answer judgments.
 
 **Enhancements**:
 1. Expanded test questions from n=10 to **n=30** (3 categories, 10 each)
-2. Added "**Retrieval Accuracy**" metric (based on keyword hit rate)
+2. Added **keyword pass rate** metric (based on keyword hit rate)
 
-```bash
-python scripts/phase3_enhanced.py
-```
+Inspect the archived files instead of rerunning for these numbers. The expanded script overwrites both tracked reports when run from the repository root; see the [data notes](data/README.md).
 
 #### Question Category Design
 
@@ -245,30 +201,21 @@ python scripts/phase3_enhanced.py
 |--------|----------|-------------|------------|
 | **Sample Size** | n=30 | n=30 | - |
 | **Avg Similarity Score** | 0.5145 | 0.5188 | **+0.8%** |
-| **Top-1 Retrieval Accuracy (keyword-hit judgement)** | 76.7% (23/30) | 80.0% (24/30) | **+3.3 percentage points** |
+| **Top-1 keyword pass rate** | 76.7% (23/30) | 80.0% (24/30) | **+3.3 percentage points** |
 
-**Evaluation protocol and limitation.** “Retrieval Accuracy” in this main table means a keyword-hit judgement on the single Top-1 result for the same 30-question set. The 0.5145/0.5188 values are Retriever scores and are descriptive only; they are not interchangeable with Cross-Encoder scores or sufficient by themselves to establish retrieval quality. The 76.7%/80.0% figures must not be compared with the legacy Top-3 values in the Reranker section below.
+**Evaluation and limits.** A query passes if the first 500 characters of its Top-1 result contain at least half of its preset keywords. There are no human answer judgments. For example, B08 passes on two keywords even though its first result does not give the original construction year. The 0.5145/0.5188 retriever scores are descriptive, and these hit rates are not comparable to the legacy Top-3 ablation metric.
 
 #### Results by Category
 
-| Category | Baseline Accuracy | CR Accuracy | Score Diff |
+| Category | Baseline keyword pass rate | CR keyword pass rate | Retriever score difference |
 |----------|-------------------|-------------|------------|
 | A-Numerical | 80% | **90%** | +0.004 |
 | B-Entity | 70% | 70% | +0.002 |
 | C-Process | 80% | 80% | +0.006 |
 
-#### Statistical Tests
+#### Paired Top-1 results
 
-| Test Method | Result | Conclusion |
-|-------------|--------|------------|
-| **Historical paired score calculation** | t=5.012, p<0.05 | Descriptive record only; not a ranking-quality conclusion |
-| **Sign test** | CR wins 19, Baseline wins 0, Ties 11 | ✅ Strong CR consistency |
-
-#### Conclusion
-
-- The recorded Top-1 Retrieval Accuracy is 76.7% (23/30) for Baseline and 80.0% (24/30) for CR.
-- The score-based t-test is not an independent performance claim; a future study should test common, labelled ranking metrics.
-- The category pattern is descriptive (A: 80% → 90%; B/C unchanged) and needs replication with a larger labelled set.
+In the [30 matched query records](results/phase3_enhanced_data.json), both methods hit the keyword criterion on 22 queries and both missed it on five. CR turned two baseline misses into hits and one baseline hit into a miss. The difference is one question (23/30 to 24/30), not a demonstrated general improvement. The separate raw retriever score moved up on 19 queries and was unchanged on 11; those movements are not 19 additional correct results. Category breakdowns are descriptive and need confirmation on a larger labeled set.
 
 ### Ablation Study: Reranker Legacy Record and Evaluation Limits
 
@@ -282,7 +229,7 @@ To further validate retrieval optimization strategies, we conducted a **2×2 abl
 
 **DEPRECATED / legacy metric notice.** This section retains an early ablation record for traceability; it is not evidence of a Reranker performance gain.
 
-- Main Phase 3 reports **Top-1 Retrieval Accuracy** from a keyword-hit judgement: Baseline 76.7% (23/30), CR 80.0% (24/30).
+- Main Phase 3 reports **Top-1 keyword pass rate** from a keyword-hit judgement: Baseline 76.7% (23/30), CR 80.0% (24/30).
 - The early ablation reports **Top-3 Keyword Hit Rate** after concatenating retrieved results: 96.7% / 86.7%. It must not be compared with the main Top-1 values.
 - Retriever scores (e.g. 0.5145) and Cross-Encoder scores (e.g. 0.9552) come from different scoring functions and scales. Their difference is not a performance improvement, and a paired t-test on them is not valid Reranker evidence.
 - A valid reranking experiment must fix the test set, candidate pool, relevance labels, and cutoff, then compare Accuracy@1, Recall@K, MRR, or nDCG@K before and after reranking.
@@ -301,19 +248,19 @@ python scripts/phase3_reranker_ablation.py
 #### Legacy Score Record (not a performance comparison)
 
 | Method | Score function | Avg Score | Legacy Top-3 Keyword Hit Rate |
-|--------|-----------|--------------------|
+|--------|----------------|-----------|-------------------------------|
 | Baseline | Retriever score | 0.5145 | 96.7% |
 | Baseline + Reranker | Cross-Encoder score | 0.9552 | 96.7% |
 | CR Enhanced | Retriever score | 0.5188 | 86.7% |
 | CR + Reranker | Cross-Encoder score | 0.9580 | 96.7% |
 
-*Do not interpret 0.5145 → 0.9552 as a gain: the score functions/scales differ. The rate is a legacy Top-3 metric and is not comparable to the main Top-1 protocol.
+*Do not interpret 0.5145 → 0.9552 as a gain: the score functions/scales differ. The rate is a legacy Top-3 metric and is not comparable to the main Top-1 protocol.*
 
 #### Phase 3 Enhanced Experiment Complete Data (Without Reranker)
 
 For accurate Baseline vs CR comparison, refer to the standard enhanced experiment results:
 
-| Method | Accuracy | Correct Count | Avg Score |
+| Method | Keyword pass rate | Passing queries | Avg retriever score |
 |--------|----------|---------------|-----------|
 | Baseline | **76.7%** | 23/30 | 0.5145 |
 | **CR** | **80.0%** | 24/30 | 0.5188 |
@@ -330,9 +277,9 @@ Under this main Top-1 protocol, CR records a 3.3-percentage-point difference fro
 3. The 96.7%/86.7% values are legacy Top-3 Keyword Hit Rate, not main-experiment Retrieval Accuracy.
 4. Reranker effectiveness remains to be measured under one fixed evaluation protocol with common ranking metrics.
 
-### � Validation Study: CR Context Quality Analysis
+### 🔎 Validation Study: CR Context Quality Analysis
 
-To understand why CR underperforms on this dataset, we conducted case-level deep analysis.
+The case review looks at when generated context may not help.
 
 ```bash
 python scripts/phase3_validation.py
@@ -361,9 +308,9 @@ Frequently Asked Questions about Changzhuang Reservoir Flood Emergency Plan
 
 #### Conclusion
 
-> **CR effectiveness highly depends on context generation quality.** When using small local LLMs (like Gemma3:12b) to generate context, due to model capability limitations, the generated context may be too generic or contain noise, actually reducing retrieval effectiveness. Reranker can effectively correct these errors.
+> The archived examples include generic or noisy generated contexts. They motivate testing whether a reranker helps on the same labeled candidate sets; the historical ablation does not show that it corrects these particular errors.
 
-### �🔮 Future Improvement Directions
+### 🔮 Future Improvement Directions
 
 1. **Table Structure Parsing**: Use LlamaParse or Unstructured.io to preserve table structure
 2. **Dedicated Extraction Models**: Wait for OneKE versions fine-tuned for vertical domains
@@ -408,7 +355,7 @@ graph LR
 
 ```
 contextual-retrieval-by-anthropic/
-├── README.md / README_CN.md    # Project documentation
+├── README.md / README_CN.md / README_DE.md
 ├── requirements.txt            # Python dependencies
 ├── data/                       # Datasets (PDF files)
 │   ├── 防洪预案/               # Flood prevention plans (Chinese)
@@ -423,10 +370,10 @@ contextual-retrieval-by-anthropic/
 │   └── db/                     # Database storage (gitignore)
 ├── scripts/                    # Execution scripts
 │   ├── create_save_db.py       # Build database
-│   ├── test_ab_simple.py       # Phase 1 A/B test
+│   ├── test_ab_simple.py       # Legacy diagnostic (vector-only answer path)
 │   ├── phase2_three_way_comparison.py  # Phase 2 three-way comparison
 │   ├── phase3_baseline_vs_cr.py        # Phase 3 dual comparison
-│   ├── analyze_experiment_validity.py  # Statistical analysis
+│   ├── analyze_experiment_validity.py  # Descriptive analysis (older 10 queries)
 │   ├── create_knowledge_graph.py       # Build knowledge graph
 │   └── visualize_kg.py         # Knowledge graph visualization
 ├── results/                    # Experiment results
@@ -437,19 +384,27 @@ contextual-retrieval-by-anthropic/
 
 ---
 
+## Archived reports
+
+- [Canteen comparison](results/archive_old_experiments/summary_table.csv)
+- [Exploratory flood-plan comparison](results/PHASE_1_SUMMARY.md) (the archive calls this “Phase 1”; it is not the canteen experiment)
+- [Expanded flood evaluation, 30 queries](results/phase3_enhanced_data.json)
+- [Historical reranker ablation and limitations](results/phase3_reranker_ablation_report.md)
+- The historical manuscript PDF under `docs/` is kept unchanged. Its cross-scale comparisons and significance claims are superseded by the evaluation notes here.
+
 ## 📊 Summary: Core Findings Across Three Phases
 
 | Phase | Data Characteristics | CR Effect | KG Effect | Core Conclusion |
 |-------|---------------------|-----------|-----------|-----------------|
-| **Phase 1** | Structured Lists (Canteen) | ✅ Strong disambiguation / ❌ Info loss | ✅ Effective | CR is double-edged |
-| **Phase 2** | Self-contained Docs (Flood) | ⚠️ Equal to Baseline | ❌ Ineffective | Docs don't need CR |
+| **Phase 1** | Structured menu lists | Both disambiguation and omissions in cases | Multiple settings changed | Component effects are not isolated |
+| **Phase 2** | Structured flood plans | Mean scores 0.493 and 0.495 | Often returned headings | No general conclusion from this corpus |
 | **Phase 3** | Same as Phase 2 + OneKE | Top-1 keyword hit: Baseline 76.7%, CR 80.0% | ❌ Model capability insufficient | Score tests do not establish a significant retrieval-quality improvement; labelled evaluation is needed |
 
-### Academic Value
+### What the experiments contribute
 
-1. **First Systematic Validation** of CR's applicability boundaries in Chinese vertical domains
-2. **Discovered CR's "Self-Contained Paradox"**: For well-structured documents, CR becomes noise instead
-3. **Revealed General LLM Knowledge Extraction Limitations**: Dedicated models (like OneKE) are needed but still have bottlenecks
+1. Examples of both helpful disambiguation and benchmark misses on Chinese-language corpora.
+2. Archived results for examining when generated context may help or hurt.
+3. A record of the tested knowledge-graph extraction setup and its limitations; these do not establish that other graph methods behave the same way.
 
 ---
 
