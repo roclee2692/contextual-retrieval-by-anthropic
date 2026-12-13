@@ -71,6 +71,10 @@ python -m scripts.create_save_db
 
 运行后，在配置的输出目录定位生成的 ChromaDB 和 BM25 索引。运行餐厅检索脚本前，将 `VECTOR_DB_PATH`、`BM25_DB_PATH` 和 `COLLECTION_NAME` 指向对应产物。仅构建基线时可设 `SKIP_CONTEXT_LLM=1`；构建脚本会为索引名加上 `_baseline` 后缀。
 
+更换语料或上下文生成配置时，请使用新的空 `SAVE_DIR`。只修改 `DB_NAME` 不会隔离共享的 `context_cache.json`。这只能避免跨构建复用缓存；同一次构建中，不同文档的相同原始切片仍可能共用前缀。生成失败时可能回退到原文，索引写入成功不表示每个片段都有生成上下文。
+
+历史脚本 `scripts/phase3_enhanced.py` 从仓库根目录运行到写报告时，会覆盖 `results/phase3_enhanced_report.md` 和 `results/phase3_enhanced_data.json`；`SAVE_DIR` 不控制这两个路径。保留归档，另用独立检出目录进行新实验。如果两组成功题目不一致，按题目 ID 配对，不要沿用脚本按顺序配对的统计结果。
+
 ## 数据局限性
 
 ### 这种语料带来什么限制？
